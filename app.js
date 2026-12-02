@@ -12,10 +12,11 @@ const CATS = {
 const SIZES = { s: "tiny", m: "medium", l: "big" };
 const BUCKETS = { d: "Action board", n: "To learn", k: "Keep", z: "Let go", q: "Inbox" };
 const CACHE = "etm-cache-v3", ROUTE = "etm-route", LIBF = "etm-libfilter";
-let rows = [];
+let rows = [], goals = [];
 try { rows = JSON.parse(localStorage.getItem(CACHE) || "[]"); } catch (e) { rows = []; }
-let mcol = "todo", fcat = "", q = "", libf = "nk", signedIn = false, proofFor = null;
-try { libf = localStorage.getItem(LIBF) || "nk"; } catch (e) {}
+let fcat = "", q = "", libf = "nk", signedIn = false, proofFor = null;
+try { libf = localStorage.getItem(LIBF) || "all"; } catch (e) {}
+if (libf === "nk") libf = "all";
 
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -62,7 +63,10 @@ async function load() {
   $("sync").textContent = "Syncing…";
   const { data, error } = await sb.from("reels").select("*").order("created_at", { ascending: false }).order("id").limit(5000);
   if (error) { $("sync").textContent = "Offline, showing your last copy"; return; }
-  rows = data; cache(); render();
+  rows = data; cache();
+  const g = await sb.from("goals").select("*").order("level").order("id");
+  if (!g.error) goals = g.data;
+  render();
   $("sync").textContent = "Synced " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 async function patch(id, o) {
@@ -119,7 +123,7 @@ $("proofF").addEventListener("submit", async e => {
   $("proofOk").disabled = false;
   if (error) { $("proofMsg").textContent = "Upload failed: " + error.message; return; }
   const ok = await patch(id, { bucket: "d", status: "done", sorted: true, proof_path: path, proof_note: $("proofNote").value.trim() || null });
-  if (ok) { $("proofD").close(); burst(innerWidth / 2, innerHeight / 3); }
+  if (ok) { $("proofD").close(); burst(innerWidth / 2, innerHeight / 3); const r = byId(id); $("sync").textContent = `+${pts(r)} points ✨`; }
 });
 const urlCache = {};
 async function proofUrl(path) {
@@ -146,10 +150,18 @@ const teaser = s => { const l = lines(s).map(x => x.replace(/^[-•*]\s*|^\d+[.)
 function buttons(r, mode) {
   let b = "";
   const st = r.bucket === "d" ? (r.status || "todo") : null;
+  const lane = st === "doing" ? "week" : (r.horizon || "later");
+  if (st && st !== "done" && route()[0] === "plan") {
+    const i = HZ.findIndex(x => x[0] === lane);
+    if (i > 0) b += `<button data-hz="${HZ[i - 1][0]}" data-id="${r.id}">↑ ${HZ[i - 1][1]}</button>`;
+    if (i < HZ.length - 1 && st !== "doing") b += `<button data-hz="${HZ[i + 1][0]}" data-id="${r.id}">↓</button>`;
+    b += `<button data-a="z" data-id="${r.id}">Let go</button><a class="ghost" href="${esc(r.url)}" target="_blank" rel="noopener">Watch ↗</a>`;
+    return b;
+  }
   if (st === "todo") b += `<button data-a="doing" data-id="${r.id}">Start</button><button data-a="done" data-id="${r.id}">Done</button>`;
   if (st === "doing") b += `<button data-a="done" data-id="${r.id}">Done</button><button data-a="todo" data-id="${r.id}">Back</button>`;
   if (st === "done") b += `<button data-a="todo" data-id="${r.id}">Undo</button>`;
-  if (r.bucket !== "d" && r.bucket !== "z") b += `<button data-a="pull" data-id="${r.id}">Add to board</button>`;
+  if (r.bucket !== "d" && r.bucket !== "z") b += `<button data-a="pull" data-id="${r.id}">Add to plan</button>`;
   if (r.bucket === "q") b += `<button data-a="lib" data-id="${r.id}">To library</button>`;
   if (r.bucket !== "z") b += `<button data-a="z" data-id="${r.id}">Let go</button>`; else b += `<button data-a="back" data-id="${r.id}">Bring back</button>`;
   b += `<a class="ghost" href="${esc(r.url)}" target="_blank" rel="noopener">Watch ↗</a>`;
@@ -177,52 +189,79 @@ function chips(list) {
 const grid = xs => `<div class="grid">${xs.map(card).join("")}</div>`;
 
 // ---------- pages ----------
+const PTS = { s: 1, m: 3, l: 8 };
+const pts = r => PTS[r.size] || 1;
+const HZ = [["week", "This week"], ["month", "This month"], ["quarter", "This quarter"], ["later", "Someday"]];
+const monday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; };
+function streakWeeks(done) {
+  let n = 0, w = monday();
+  for (;;) {
+    const a = w.getTime(), b = a + 7 * 864e5;
+    if (done.some(r => r.done_at && +new Date(r.done_at) >= a && +new Date(r.done_at) < b)) { n++; w = new Date(a - 7 * 864e5); } else break;
+  }
+  return n;
+}
 function render() {
   if (!signedIn) return;
-  const [page, arg] = route();
+  let [page, arg] = route();
+  if (page === "board") page = "plan";
   if (page !== "reel" && page !== "account") store(ROUTE, "/" + page);
-  const board = rows.filter(r => r.bucket === "d"), lib = rows.filter(r => r.bucket === "n" || r.bucket === "k");
-  const inbox = rows.filter(r => r.bucket === "q"), gone = rows.filter(r => r.bucket === "z");
-  const dms = rows.filter(r => r.dm && r.bucket !== "z" && r.bucket !== "q");
-  const done = board.filter(r => r.status === "done").length;
-  $("arc").setAttribute("stroke-dashoffset", 239 - 239 * (board.length ? done / board.length : 0));
-  $("ringT").innerHTML = `${done}/${board.length}<small>done</small>`;
-  $("sub").textContent = rows.length ? `${rows.length} saved reels, turned into moves.` : "Your saved reels, turned into moves.";
-  const tabs = [["board", "Action board", board.length], ["library", "Library", lib.length], ["inbox", "Inbox & DMs", inbox.length + dms.length], ["letgo", "Let go", gone.length]];
+  const acts = rows.filter(r => r.bucket === "d");
+  const open = acts.filter(r => r.status !== "done"), done = acts.filter(r => r.status === "done");
+  const week = open.filter(r => r.horizon === "week" || r.status === "doing");
+  const inbox = rows.filter(r => r.bucket === "q"), dms = rows.filter(r => r.dm && r.bucket !== "z" && r.bucket !== "q");
+  const lib = rows.filter(r => r.bucket !== "q");
+  const score = done.reduce((a, r) => a + pts(r), 0);
+  const wk = +monday(), weekScore = done.filter(r => r.done_at && +new Date(r.done_at) >= wk).reduce((a, r) => a + pts(r), 0);
+  const weekDone = done.filter(r => r.done_at && +new Date(r.done_at) >= wk).length;
+  $("arc").setAttribute("stroke-dashoffset", 239 - 239 * Math.min(1, (week.length + weekDone) ? weekDone / (week.length + weekDone) : 0));
+  $("ringT").innerHTML = `${score}<small>points</small>`;
+  $("sub").textContent = `${rows.length} saved reels · ${open.length} moves on your plan`;
+  const tabs = [["plan", "Action board", open.length], ["today", "Dashboard", week.length], ["library", "Library", lib.length], ["inbox", "Inbox & DMs", inbox.length + dms.length]];
   $("tabs").innerHTML = tabs.map(t => `<a href="#/${t[0]}" aria-current="${page === t[0] ? "page" : "false"}">${t[1]}<span>${t[2]}</span></a>`).join("");
-  const showTools = page !== "reel" && page !== "account";
-  $("pageTools").hidden = !showTools;
+  const showTools = page === "library" || page === "inbox" || page === "plan";
+  $("pageTools").hidden = page === "reel" || page === "account" || page === "today";
+  $("tools").hidden = !showTools;
   document.querySelectorAll("#tools .chip").forEach(e => e.remove());
   const V = $("view");
   if (!rows.length) { V.innerHTML = '<div class="empty">Loading your board…</div>'; return; }
   let h = "";
   if (page === "reel") { V.innerHTML = detail(byId(+arg)); hydrateProof(); window.scrollTo(0, 0); return; }
   if (page === "account") { V.innerHTML = account(); return; }
-  if (page === "library") {
-    let pool = libf === "all" ? rows.filter(r => r.bucket !== "z") : lib.filter(r => libf.includes(r.bucket));
+
+  if (page === "today") {
+    const todo = week.filter(r => r.status !== "doing"), doing = week.filter(r => r.status === "doing");
+    const receipts = done.filter(r => r.proof_path).sort((a, b) => (b.done_at || "").localeCompare(a.done_at || ""));
+    const byCat = Object.entries(CATS).map(([k, v]) => [v, done.filter(r => r.cat === k).reduce((a, r) => a + pts(r), 0)]).filter(x => x[1]);
+    h = `<h2 class="pagetitle">This week</h2>
+    <div class="scores"><div class="score"><b>${weekScore}</b><span>points this week</span></div><div class="score"><b>${score}</b><span>points in total</span></div><div class="score"><b>${streakWeeks(done)}</b><span>week streak</span></div><div class="score"><b>${done.length}</b><span>moves done</span></div></div>
+    ${week.length ? "" : `<div class="nextstep"><b>Nothing planned this week.</b><p>Start tiny: I'll pick 3 small moves from your action board.</p><div class="btns"><button class="go" data-pick3>Pick 3 tiny moves</button><a href="#/plan">Choose myself</a></div></div>`}
+    <div class="board two"><section class="col"><h2>To do<span>${todo.length}</span></h2><div class="stackc">${todo.map(card).join("") || '<div class="empty">All started ✨</div>'}</div></section>
+    <section class="col"><h2>Doing<span>${doing.length}</span></h2><div class="stackc">${doing.map(card).join("") || '<div class="empty">Tap Start on one</div>'}</div></section></div>
+    ${byCat.length ? `<h2 class="sec">Points by theme</h2><div class="bars">${byCat.map(([v, n]) => `<div class="bar"><span>${esc(v[0])}</span><i style="--w:${Math.round(100 * n / Math.max(...byCat.map(x => x[1])))}%;--c:${v[1]}"></i><b>${n}</b></div>`).join("")}</div>` : ""}
+    <h2 class="sec">Receipts wall</h2>${receipts.length ? `<div class="wall">${receipts.map(r => `<a href="#/reel/${r.id}" class="rcpt"><img data-proof="${esc(r.proof_path)}" alt=""><span>${esc(r.title)}</span></a>`).join("")}</div>` : '<p class="hint">Your proofs land here when you finish a move.</p>'}`;
+    V.innerHTML = h; hydrateProof(); return;
+  }
+  if (page === "plan") {
+    $("tools").insertAdjacentHTML("afterbegin", chips(open));
+    const G = goals.filter(g => g.level === "year" || g.level === "quarter");
+    h = `<h2 class="pagetitle">Action board</h2>
+    <section class="goals">${G.length ? G.map(g => `<div class="goal"><small>${g.level === "year" ? "This year" : "This quarter"}</small><b>${esc(g.title)}</b>${g.why ? `<p>${esc(g.why)}</p>` : ""}</div>`).join("") : `<div class="goal ghost"><small>Your goals</small><b>Coming soon</b><p>Once your library is summarised, we'll find your year and quarter goals in what you saved. Each move here will then hang off a goal.</p></div>`}</section>
+    <p class="hint">Your road map, from someday to this week. Move things closer when you're ready; this week's moves show on your dashboard. <span class="sz sz-s">tiny</span><span class="sz sz-m">medium</span><span class="sz sz-l">big</span></p>
+    <div class="road">` + HZ.map(([k, n]) => { const xs = open.filter(r => (r.status === "doing" ? "week" : r.horizon || "later") === k && match(r)); return `<section class="lane"><h2>${n}<span>${xs.length}</span></h2><div class="stackc">${xs.map(r => card(r, k)).join("") || '<div class="empty">Empty</div>'}</div></section>`; }).join("") + `</div>`;
+  } else if (page === "library") {
+    const pool = libf === "all" ? lib.filter(r => r.bucket !== "z") : lib.filter(r => libf.includes(r.bucket));
     $("tools").insertAdjacentHTML("afterbegin", chips(pool));
     const L = pool.filter(match);
-    h = `<h2 class="pagetitle">Library</h2><p class="hint">Everything worth knowing, by theme. Tap a card for the summary; pull it onto your board when you're ready to act.</p>
-    <div class="seg">${[["nk", "Learn + keep"], ["n", "To learn"], ["k", "Keep"], ["all", "Everything"]].map(([k, n]) => `<button data-lf="${k}" aria-pressed="${libf === k}">${n}</button>`).join("")}</div>`;
+    h = `<h2 class="pagetitle">Library</h2><p class="hint">Everything you saved, by theme. Tap a card for what's inside.</p>
+    <div class="seg">${[["all", "Everything"], ["d", "Actionable"], ["n", "To learn"], ["k", "Keep"], ["z", "Let go"]].map(([k, n]) => `<button data-lf="${k}" aria-pressed="${libf === k}">${n}</button>`).join("")}</div>`;
     for (const [k, v] of Object.entries(CATS)) { const xs = L.filter(r => r.cat === k); if (xs.length) h += `<h2 class="sec" style="--c:${v[1]}"><span class="dot"></span>${esc(v[0])} <small>${xs.length}</small></h2>${grid(xs)}`; }
     if (!L.length) h += '<div class="empty">No matches</div>';
-  } else if (page === "inbox") {
+  } else {
     $("tools").insertAdjacentHTML("afterbegin", chips(inbox.concat(dms)));
     const M = inbox.filter(match), D = dms.filter(match);
-    h = `<h2 class="pagetitle">Inbox</h2><p class="hint">New reels and ones still to be read. Each evening the sorter reads them (transcribing the video when there's no caption), summarises them and files them for you.</p>${M.length ? grid(M) : '<div class="empty">Inbox zero ✨</div>'}`;
+    h = `<h2 class="pagetitle">Inbox</h2><p class="hint">What arrives from Instagram before it's filed. Each evening the sorter reads, summarises and files these. You can also file them yourself.</p>${M.length ? grid(M) : '<div class="empty">Inbox zero ✨</div>'}`;
     h += `<h2 class="sec">Links waiting in your DMs</h2><p class="hint">These creators send the real resource by DM after you comment.</p>${D.length ? grid(D) : '<div class="empty">All caught</div>'}`;
-  } else if (page === "letgo") {
-    $("tools").insertAdjacentHTML("afterbegin", chips(gone));
-    const G = gone.filter(match);
-    h = `<h2 class="pagetitle">Let go</h2><p class="hint">Ads, dated stock picks, memes. Released with love; bring anything back if you miss it.</p><div class="bub">${G.length ? grid(G) : '<div class="empty">Nothing let go</div>'}</div>`;
-  } else {
-    $("tools").insertAdjacentHTML("afterbegin", chips(board));
-    const cols = [["todo", "Dreaming"], ["doing", "Doing"], ["done", "Done"]];
-    h = `<div class="seg mcols">${cols.map(([k, n]) => `<button data-mc="${k}" aria-pressed="${mcol === k}">${n} <span>${board.filter(r => (r.status || "todo") === k).length}</span></button>`).join("")}</div><div class="board" data-mcol="${mcol}">` + cols.map(([k, n]) => {
-      const xs = board.filter(r => (r.status || "todo") === k && match(r));
-      if (k === "done") xs.sort((a, b) => (b.done_at || "").localeCompare(a.done_at || ""));
-      return `<section class="col" data-col="${k}"><h2>${n}<span>${xs.length}</span></h2><div class="stackc">${xs.map(card).join("") || '<div class="empty">' + (k === "done" ? "Your first win goes here" : "Nothing here yet") + "</div>"}</div></section>`;
-    }).join("") + `</div>`;
   }
   V.innerHTML = h;
 }
@@ -231,9 +270,9 @@ function detail(r) {
   if (!r) return `<p class="empty">That reel isn't here any more. <a href="#/board">Back to the board</a></p>`;
   const c = CATS[r.cat] || CATS.q;
   const st = r.bucket === "d" ? ({ todo: "Dreaming", doing: "Doing", done: "Done" }[r.status || "todo"]) : BUCKETS[r.bucket];
-  const back = r.bucket === "d" ? "board" : r.bucket === "z" ? "letgo" : r.bucket === "q" ? "inbox" : "library";
+  const back = r.bucket === "d" ? (r.horizon === "week" || r.status === "doing" ? "today" : "plan") : r.bucket === "q" ? "inbox" : "library";
   return `<article class="detail" style="--c:${c[1]}">
-  <a class="back" href="#/${back}">← ${esc(back === "board" ? "Action board" : back === "letgo" ? "Let go" : back === "inbox" ? "Inbox" : "Library")}</a>
+  <a class="back" href="#/${back}">← ${esc({ plan: "Action board", today: "Dashboard", inbox: "Inbox", library: "Library" }[back])}</a>
   <div class="dhead"><span class="pill" style="background:${c[1]}">${esc(c[0])}</span><span class="pill soft">${esc(st)}</span>${r.dm ? '<span class="tag">DM resource</span>' : ""}</div>
   <h2 class="dtitle">${esc(r.title || "Untitled reel")}</h2>
   <p class="acct">${r.acct ? "@" + esc(r.acct) : ""}</p>
@@ -261,15 +300,19 @@ function burst(x, y) {
 }
 document.addEventListener("click", e => {
   const c = e.target.closest("[data-c]"); if (c) { fcat = c.dataset.c; render(); return; }
-  const mc = e.target.closest("[data-mc]"); if (mc) { mcol = mc.dataset.mc; render(); return; }
+  const hz = e.target.closest("[data-hz]"); if (hz) { patch(+hz.dataset.id, { horizon: hz.dataset.hz }); return; }
+  if (e.target.closest("[data-pick3]")) {
+    const pool = rows.filter(r => r.bucket === "d" && r.status !== "done" && r.status !== "doing" && r.horizon !== "week").sort((a, b) => (PTS[a.size] || 2) - (PTS[b.size] || 2) || Math.random() - .5).slice(0, 3);
+    pool.forEach(r => patch(r.id, { horizon: "week" })); burst(e.clientX, e.clientY); return;
+  }
   const lf = e.target.closest("[data-lf]"); if (lf) { libf = lf.dataset.lf; store(LIBF, libf); fcat = ""; render(); return; }
   if (e.target.closest("#out")) { sb.auth.signOut(); rows = []; cache(); return; }
   const b = e.target.closest("[data-a]"); if (!b) return;
   const id = +b.dataset.id, a = b.dataset.a;
   if (a === "done") askProof(id);
-  else if (a === "doing") { burst(e.clientX, e.clientY); patch(id, { bucket: "d", status: "doing", sorted: true }); }
+  else if (a === "doing") { burst(e.clientX, e.clientY); patch(id, { bucket: "d", status: "doing", horizon: "week", sorted: true }); }
   else if (a === "todo") patch(id, { bucket: "d", status: "todo", sorted: true });
-  else if (a === "pull") patch(id, { bucket: "d", status: "todo", sorted: true });
+  else if (a === "pull") patch(id, { bucket: "d", status: "todo", horizon: "later", sorted: true });
   else if (a === "lib") patch(id, { bucket: "k", sorted: true });
   else if (a === "z") patch(id, { bucket: "z", sorted: true });
   else if (a === "back") patch(id, { bucket: "k" });
@@ -285,7 +328,9 @@ document.addEventListener("submit", async e => {
 $("q").addEventListener("input", e => { q = e.target.value.trim().toLowerCase(); render(); });
 window.addEventListener("hashchange", render);
 $("sparkBtn").addEventListener("click", e => {
-  const pool = rows.filter(r => r.bucket === "d" && r.status !== "done");
+  let pool = rows.filter(r => r.bucket === "d" && r.status !== "done" && (r.horizon === "week" || r.status === "doing"));
+  if (!pool.length) pool = rows.filter(r => r.bucket === "d" && r.status !== "done" && r.size === "s");
+  if (!pool.length) pool = rows.filter(r => r.bucket === "d" && r.status !== "done");
   const box = $("today");
   if (!pool.length) { $("todayT").textContent = "Everything on your board is done. Pull something new from the library."; $("todayB").innerHTML = ""; box.classList.add("on"); return; }
   const r = pool[Math.floor(Math.random() * pool.length)];
