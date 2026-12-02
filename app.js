@@ -145,6 +145,8 @@ function summaryHtml(s) {
   }
   return h + (inList ? "</ul>" : "");
 }
+const when = t => new Date(t).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const bySlot = (a, b) => (a.scheduled_at || "9").localeCompare(b.scheduled_at || "9");
 const teaser = s => { const l = lines(s).map(x => x.replace(/^[-•*]\s*|^\d+[.)]\s*/, "")); return l.slice(0, 2).join(" · "); };
 
 function buttons(r, mode) {
@@ -176,6 +178,7 @@ function card(r) {
  <div class="cap">${esc(r.title || "Untitled reel")}</div>
  ${r.action && r.bucket === "d" ? `<p class="act">${r.size ? `<span class="sz sz-${r.size}" aria-hidden="true"></span>` : "→"} ${esc(r.action)}</p>` : ""}
  ${t ? `<p class="teaser">${esc(t)}</p>` : ""}
+ ${r.scheduled_at && r.status !== "done" && r.bucket === "d" ? `<p class="when">📅 ${esc(when(r.scheduled_at))}</p>` : ""}
  <div class="acct">${r.acct ? "@" + esc(r.acct) : ""}${r.dm ? '<span class="tag">DM</span>' : ""}${!r.sorted ? '<span class="tag new">sorting soon</span>' : ""}${r.proof_path ? '<span class="tag ok">proof ✓</span>' : ""}</div>
  </a>
  <div class="btns">${buttons(r, "card")}</div></article>`;
@@ -230,7 +233,7 @@ function render() {
   if (page === "account") { V.innerHTML = account(); return; }
 
   if (page === "today") {
-    const todo = week.filter(r => r.status !== "doing"), doing = week.filter(r => r.status === "doing");
+    const todo = week.filter(r => r.status !== "doing").sort(bySlot), doing = week.filter(r => r.status === "doing").sort(bySlot);
     const receipts = done.filter(r => r.proof_path).sort((a, b) => (b.done_at || "").localeCompare(a.done_at || ""));
     const byCat = Object.entries(CATS).map(([k, v]) => [v, done.filter(r => r.cat === k).reduce((a, r) => a + pts(r), 0)]).filter(x => x[1]);
     h = `<h2 class="pagetitle">This week</h2>
@@ -276,6 +279,7 @@ function detail(r) {
   <div class="dhead"><span class="pill" style="background:${c[1]}">${esc(c[0])}</span><span class="pill soft">${esc(st)}</span>${r.dm ? '<span class="tag">DM resource</span>' : ""}</div>
   <h2 class="dtitle">${esc(r.title || "Untitled reel")}</h2>
   <p class="acct">${r.acct ? "@" + esc(r.acct) : ""}</p>
+  ${r.scheduled_at && r.status !== "done" && r.bucket === "d" ? `<p class="when big">📅 Booked in your calendar: ${esc(when(r.scheduled_at))}</p>` : ""}
   ${r.action && r.bucket === "d" ? `<div class="nextstep"><b>Your next step</b>${r.size ? ` <span class="sz sz-${r.size}" aria-hidden="true"></span>` : ""}<p>${esc(r.action)}</p></div>` : ""}
   <section class="sum"><h3>What's inside</h3>${r.summary ? summaryHtml(r.summary) : `<p class="hint">${r.summarized ? "Nothing more to it than the title." : "The summary arrives with the next evening sort (I'll read the caption, or transcribe the video if there isn't one)."}</p>`}</section>
   ${r.proof_path || r.proof_note ? `<section class="proof"><h3>Your proof</h3>${r.proof_path ? `<img data-proof="${esc(r.proof_path)}" alt="Your proof for this action">` : ""}${r.proof_note ? `<p>${esc(r.proof_note)}</p>` : ""}${r.done_at ? `<p class="hint">Done ${new Date(r.done_at).toLocaleDateString([], { day: "numeric", month: "long" })}</p>` : ""}</section>` : ""}
