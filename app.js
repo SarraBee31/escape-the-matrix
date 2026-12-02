@@ -9,11 +9,12 @@ const CATS = {
   m: ["Money & investing", "#b9f2d0"], c: ["Content & personal brand", "#ffd9a8"], x: ["Mindset & goals", "#f7c6ff"],
   l: ["Life, Paris & fun", "#ffe9a8"], p: ["Privacy & safety", "#d6dcff"], q: ["Unsorted", "#e6d6e0"]
 };
+const SIZES = { s: "tiny", m: "medium", l: "big" };
 const BUCKETS = { d: "Action board", n: "To learn", k: "Keep", z: "Let go", q: "Inbox" };
 const CACHE = "etm-cache-v3", ROUTE = "etm-route", LIBF = "etm-libfilter";
 let rows = [];
 try { rows = JSON.parse(localStorage.getItem(CACHE) || "[]"); } catch (e) { rows = []; }
-let fcat = "", q = "", libf = "nk", signedIn = false, proofFor = null;
+let mcol = "todo", fcat = "", q = "", libf = "nk", signedIn = false, proofFor = null;
 try { libf = localStorage.getItem(LIBF) || "nk"; } catch (e) {}
 
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -161,7 +162,7 @@ function card(r) {
  <a class="open" href="#/reel/${r.id}" aria-label="Open ${esc(r.title || "reel")}">
  <div class="ph" style="background:${c[1]}">${star}<i>${esc(c[0])}</i></div>
  <div class="cap">${esc(r.title || "Untitled reel")}</div>
- ${r.action && r.bucket === "d" ? `<p class="act">→ ${esc(r.action)}</p>` : ""}
+ ${r.action && r.bucket === "d" ? `<p class="act">${r.size ? `<span class="sz sz-${r.size}" title="${SIZES[r.size]}">${SIZES[r.size]}</span>` : "→"} ${esc(r.action)}</p>` : ""}
  ${t ? `<p class="teaser">${esc(t)}</p>` : ""}
  <div class="acct">${r.acct ? "@" + esc(r.acct) : ""}${r.dm ? '<span class="tag">DM</span>' : ""}${!r.sorted ? '<span class="tag new">sorting soon</span>' : ""}${r.proof_path ? '<span class="tag ok">proof ✓</span>' : ""}</div>
  </a>
@@ -217,10 +218,10 @@ function render() {
   } else {
     $("tools").insertAdjacentHTML("afterbegin", chips(board));
     const cols = [["todo", "Dreaming"], ["doing", "Doing"], ["done", "Done"]];
-    h = `<div class="board">` + cols.map(([k, n]) => {
+    h = `<div class="seg mcols">${cols.map(([k, n]) => `<button data-mc="${k}" aria-pressed="${mcol === k}">${n} <span>${board.filter(r => (r.status || "todo") === k).length}</span></button>`).join("")}</div><div class="board" data-mcol="${mcol}">` + cols.map(([k, n]) => {
       const xs = board.filter(r => (r.status || "todo") === k && match(r));
       if (k === "done") xs.sort((a, b) => (b.done_at || "").localeCompare(a.done_at || ""));
-      return `<section class="col"><h2>${n}<span>${xs.length}</span></h2><div class="stackc">${xs.map(card).join("") || '<div class="empty">' + (k === "done" ? "Your first win goes here" : "Nothing here yet") + "</div>"}</div></section>`;
+      return `<section class="col" data-col="${k}"><h2>${n}<span>${xs.length}</span></h2><div class="stackc">${xs.map(card).join("") || '<div class="empty">' + (k === "done" ? "Your first win goes here" : "Nothing here yet") + "</div>"}</div></section>`;
     }).join("") + `</div>`;
   }
   V.innerHTML = h;
@@ -236,7 +237,7 @@ function detail(r) {
   <div class="dhead"><span class="pill" style="background:${c[1]}">${esc(c[0])}</span><span class="pill soft">${esc(st)}</span>${r.dm ? '<span class="tag">DM resource</span>' : ""}</div>
   <h2 class="dtitle">${esc(r.title || "Untitled reel")}</h2>
   <p class="acct">${r.acct ? "@" + esc(r.acct) : ""}</p>
-  ${r.action && r.bucket === "d" ? `<div class="nextstep"><b>Your next step</b><p>${esc(r.action)}</p></div>` : ""}
+  ${r.action && r.bucket === "d" ? `<div class="nextstep"><b>Your next step</b>${r.size ? ` <span class="sz sz-${r.size}">${SIZES[r.size]}</span>` : ""}<p>${esc(r.action)}</p></div>` : ""}
   <section class="sum"><h3>What's inside</h3>${r.summary ? summaryHtml(r.summary) : `<p class="hint">${r.summarized ? "Nothing more to it than the title." : "The summary arrives with the next evening sort (I'll read the caption, or transcribe the video if there isn't one)."}</p>`}</section>
   ${r.proof_path || r.proof_note ? `<section class="proof"><h3>Your proof</h3>${r.proof_path ? `<img data-proof="${esc(r.proof_path)}" alt="Your proof for this action">` : ""}${r.proof_note ? `<p>${esc(r.proof_note)}</p>` : ""}${r.done_at ? `<p class="hint">Done ${new Date(r.done_at).toLocaleDateString([], { day: "numeric", month: "long" })}</p>` : ""}</section>` : ""}
   <div class="btns big"><a class="go" href="${esc(r.url)}" target="_blank" rel="noopener">Watch the reel ↗</a>${buttons(r, "detail").replace(/<a class="ghost"[^]*?<\/a>/, "")}</div>
@@ -260,6 +261,7 @@ function burst(x, y) {
 }
 document.addEventListener("click", e => {
   const c = e.target.closest("[data-c]"); if (c) { fcat = c.dataset.c; render(); return; }
+  const mc = e.target.closest("[data-mc]"); if (mc) { mcol = mc.dataset.mc; render(); return; }
   const lf = e.target.closest("[data-lf]"); if (lf) { libf = lf.dataset.lf; store(LIBF, libf); fcat = ""; render(); return; }
   if (e.target.closest("#out")) { sb.auth.signOut(); rows = []; cache(); return; }
   const b = e.target.closest("[data-a]"); if (!b) return;

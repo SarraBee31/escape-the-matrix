@@ -116,3 +116,8 @@ textarea{width:100%;margin-top:12px;font:16px Nunito;padding:10px 14px;border-ra
 .login form{display:grid;gap:10px}
 .login input{flex:none}
 input[type=password]{font:16px Nunito;padding:10px 14px;border-radius:999px;border:1.5px solid var(--edge);background:var(--card);color:var(--ink);min-height:44px}
+
+.sz{display:inline-block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;border-radius:999px;padding:1px 8px;margin-right:4px;color:#2b0f26;vertical-align:1px}
+.sz-s{background:#b9f2d0}.sz-m{background:#c9b3ff}.sz-l{background:#ffb3d1}
+.mcols{display:none}
+@media(max-width:760px){.mcols{display:flex}.mcols button{flex:1}.board .col{display:none}.board[data-mcol=todo] .col[data-col=todo],.board[data-mcol=doing] .col[data-col=doing],.board[data-mcol=done] .col[data-col=done]{display:block}.col h2{display:none}.col{border:0;background:none;padding:0}}
