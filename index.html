@@ -27,7 +27,7 @@
 <div class="wrap">
 <header>
 <div>
-<h1>Escape the matrix</h1>
+<a href="#/board" class="home"><h1>Escape the matrix</h1></a>
 <p class="sub" id="sub">Your saved reels, turned into moves.</p>
 </div>
 <div class="stats" id="stats" hidden>
@@ -37,21 +37,40 @@
 </header>
 
 <section id="login" class="login" hidden>
-<p class="cap">Sign in with your email. I'll send you a magic link, no password.</p>
-<form id="loginF"><input id="email" type="email" required autocomplete="email" placeholder="you@email.com" aria-label="Email"><button class="spark" type="submit">Send my link</button></form>
+<form id="pwF">
+<p class="cap">Welcome back ✨</p>
+<input id="email" type="email" required autocomplete="username" placeholder="you@email.com" aria-label="Email">
+<input id="pw" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
+<button class="spark" type="submit">Sign in</button>
+</form>
 <p class="hint" id="loginMsg"></p>
+<p class="hint">No password yet? <button class="linkb" id="linkBtn" type="button">Email me a sign-in link</button>, then set one inside the app.</p>
 </section>
 
 <div id="app" hidden>
 <div class="today" id="today"><div class="t" id="todayT"></div><div class="btns" id="todayB"></div></div>
+<nav id="tabs" aria-label="Pages"></nav>
+<div id="pageTools">
 <form class="add" id="addF"><input id="addI" type="url" inputmode="url" placeholder="Paste a reel link to add it…" aria-label="Reel link"><button type="submit">+ reel</button></form>
 <p class="hint" id="addMsg" aria-live="polite"></p>
-<nav role="tablist" id="tabs"></nav>
-<div class="tools" id="tools"><input id="q" type="search" placeholder="Search titles, captions, accounts…" aria-label="Search"></div>
+<div class="tools" id="tools"><input id="q" type="search" placeholder="Search titles, summaries, accounts…" aria-label="Search"></div>
+</div>
 <main id="view"></main>
-<p class="hint foot"><span id="sync"></span> · <button class="linkb" id="out">Sign out</button></p>
+<p class="hint foot"><span id="sync"></span> · <a class="linkb" href="#/account">Account</a></p>
 </div>
 </div>
+
+<dialog id="proofD">
+<form id="proofF" method="dialog">
+<h2 class="sec">Show me the receipts 📸</h2>
+<p class="hint" id="proofFor"></p>
+<label class="drop"><input id="proofImg" type="file" accept="image/*" required><span id="proofLbl">Add a screenshot or photo of what you did</span></label>
+<img id="proofPrev" alt="" hidden>
+<textarea id="proofNote" rows="3" placeholder="A line about what you did (optional)"></textarea>
+<div class="btns"><button class="go" id="proofOk" type="submit" value="ok">Mark it done</button><button type="button" id="proofCancel">Not yet</button></div>
+<p class="hint" id="proofMsg"></p>
+</form>
+</dialog>
 <script type="module" src="app.js"></script>
 </body>
 </html>
