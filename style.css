@@ -1,0 +1,78 @@
+/* VOICE everyday, playful and dreamy: a vision board that actually gets things done
+   IDEA corkboard-meets-cloud: polaroids pinned with washi tape, moved from "dreaming" to "done"
+   COLOUR blush pink sky to lavender, hot pink accent, deep plum ink; night = plum velvet with neon pink
+   TYPE Young Serif titles, Nunito body, Gochi Hand for handwritten captions */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffe3ef,#1d0c1f);--bg2:light-dark(#efe2ff,#2a1233);
+--ink:light-dark(#3b1236,#ffe6f3);--soft:light-dark(#8a4a7c,#d9a8cf);
+--card:light-dark(#fffafc,#331a37);--edge:light-dark(#f4c2da,#5a2d58);
+--hot:light-dark(#e0257c,#ff6fb5);--lav:light-dark(#b58cff,#c7a6ff);
+--tape:light-dark(rgba(255,170,210,.75),rgba(255,111,181,.45))}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:linear-gradient(170deg,var(--bg) 0%,var(--bg2) 100%) fixed;color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh;-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+.sky{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.sky svg{width:100%;height:100%}
+.wrap{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:max(env(safe-area-inset-top),clamp(20px,3vw,40px)) max(4vw,16px) calc(60px + env(safe-area-inset-bottom))}
+header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:end}
+h1{font:400 clamp(34px,5vw,52px)/1.05 "Young Serif",Georgia,serif;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.sub{color:var(--soft);margin:8px 0 0;max-width:60ch}
+.stats{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.ring{position:relative;width:92px;height:92px;flex:none}
+.ring svg{width:92px;height:92px;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font:400 22px "Young Serif",serif;text-align:center;line-height:1}
+.ring b small{display:block;font:600 11px Nunito;color:var(--soft);margin-top:2px}
+button{font:inherit;color:inherit;cursor:pointer}
+.spark{background:var(--hot);color:#fff;border:0;border-radius:999px;padding:12px 20px;font-weight:800;min-height:44px;box-shadow:0 6px 0 color-mix(in srgb,var(--hot) 60%,#000)}
+.spark:active{transform:translateY(3px);box-shadow:0 3px 0 color-mix(in srgb,var(--hot) 60%,#000)}
+.login{margin:40px 0;max-width:520px;background:var(--card);border:1.5px solid var(--edge);border-radius:22px;padding:22px}
+.login form,.add{display:flex;gap:8px;flex-wrap:wrap}
+input[type=email],input[type=url],#q{flex:1 1 220px;font:16px Nunito;padding:10px 14px;border-radius:999px;border:1.5px solid var(--edge);background:var(--card);color:var(--ink);min-height:44px}
+.add{margin-top:18px}
+.add button{border:0;background:var(--ink);color:var(--bg);border-radius:999px;padding:0 18px;font-weight:800;min-height:44px}
+.today{margin:18px 0 0;background:var(--card);border:2px dashed var(--hot);border-radius:18px;padding:14px 18px;display:none;gap:14px;align-items:center;flex-wrap:wrap}
+.today.on{display:flex}
+.today .t{font:22px/1.2 "Gochi Hand",cursive;flex:1 1 260px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 14px}
+nav button{border:1.5px solid var(--edge);background:var(--card);border-radius:999px;padding:10px 16px;min-height:44px;font-weight:800}
+nav button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+nav button span{font-weight:600;opacity:.7;margin-left:4px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+.chip{border:1.5px solid var(--edge);background:transparent;border-radius:999px;padding:7px 13px;min-height:38px;font-weight:600;font-size:14px}
+.chip[aria-pressed=true]{background:var(--c,var(--hot));border-color:var(--c,var(--hot));color:#2b0f26}
+input:focus,button:focus-visible{outline:3px solid var(--lav);outline-offset:2px}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:start}
+.col{background:color-mix(in srgb,var(--card) 55%,transparent);border:1.5px solid var(--edge);border-radius:22px;padding:14px;min-height:320px}
+.col h2{font:400 22px "Young Serif",serif;margin:2px 4px 12px;display:flex;justify-content:space-between}
+.col h2 span{font:600 14px Nunito;color:var(--soft)}
+.stackc{display:grid;gap:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px}
+.pc{position:relative;background:var(--card);border-radius:6px;padding:12px 12px 14px;box-shadow:0 2px 0 var(--edge),0 10px 22px -14px rgba(120,20,90,.45);transform:rotate(var(--r,0deg));transition:transform .2s}
+.pc:hover{transform:rotate(0) translateY(-2px)}
+.pc::before{content:"";position:absolute;top:-9px;left:50%;width:74px;height:20px;margin-left:-37px;background:var(--tape);transform:rotate(-3deg);border-radius:2px}
+.ph{height:64px;border-radius:4px;background:var(--c);display:flex;align-items:flex-end;justify-content:space-between;padding:6px 8px;color:#2b0f26;font-weight:800;font-size:13px;overflow:hidden;position:relative}
+.ph i{font-style:normal;background:rgba(255,255,255,.6);border-radius:999px;padding:2px 8px}
+.ph svg{position:absolute;right:-8px;top:-10px;width:70px;height:70px;opacity:.35}
+.cap{font:21px/1.15 "Gochi Hand",cursive;margin:10px 0 4px}
+.act{font-size:14px;color:var(--soft);margin:0 0 8px}
+.acct{font-size:13px;color:var(--soft);overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:12px;font-weight:800;background:var(--lav);color:#2b0f26;border-radius:999px;padding:2px 8px;margin-left:4px}
+.tag.new{background:var(--hot);color:#fff}
+details{margin-top:8px;font-size:14px;color:var(--soft)}
+details p{margin:6px 0 0;white-space:pre-wrap;max-height:180px;overflow:auto}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.btns a,.btns button{font-size:13px;font-weight:800;border:1.5px solid var(--edge);background:transparent;border-radius:999px;padding:6px 11px;min-height:36px;color:var(--ink);text-decoration:none;display:inline-flex;align-items:center}
+.btns .go{background:var(--hot);border-color:var(--hot);color:#fff}
+.done .cap{text-decoration:line-through;text-decoration-color:var(--hot);text-decoration-thickness:2px}
+.done{opacity:.8}
+.sec{font:400 26px "Young Serif",serif;margin:30px 0 12px}
+.hint{color:var(--soft);margin:-4px 0 16px;max-width:70ch}
+.foot{margin-top:30px}
+.linkb{background:none;border:0;color:var(--soft);text-decoration:underline;padding:0}
+.bub .pc{opacity:.6}
+.empty{color:var(--soft);font:20px "Gochi Hand",cursive;padding:18px;text-align:center}
+.burst{position:fixed;pointer-events:none;z-index:9;font-size:20px;color:var(--hot);animation:fly 900ms ease-out forwards}
+@keyframes fly{to{transform:translate(var(--dx),var(--dy)) scale(.4);opacity:0}}
+@media (prefers-reduced-motion:reduce){.burst{display:none}.pc{transition:none}}
+@media(max-width:760px){.board{grid-template-columns:minmax(0,1fr)}header{grid-template-columns:minmax(0,1fr)}.stats{justify-content:flex-start}.col{min-height:0}}
