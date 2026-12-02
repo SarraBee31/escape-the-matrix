@@ -174,7 +174,7 @@ function card(r) {
  <a class="open" href="#/reel/${r.id}" aria-label="Open ${esc(r.title || "reel")}">
  <div class="ph" style="background:${c[1]}">${star}<i>${esc(c[0])}</i></div>
  <div class="cap">${esc(r.title || "Untitled reel")}</div>
- ${r.action && r.bucket === "d" ? `<p class="act">${r.size ? `<span class="sz sz-${r.size}" title="${SIZES[r.size]}">${SIZES[r.size]}</span>` : "→"} ${esc(r.action)}</p>` : ""}
+ ${r.action && r.bucket === "d" ? `<p class="act">${r.size ? `<span class="sz sz-${r.size}" aria-hidden="true"></span>` : "→"} ${esc(r.action)}</p>` : ""}
  ${t ? `<p class="teaser">${esc(t)}</p>` : ""}
  <div class="acct">${r.acct ? "@" + esc(r.acct) : ""}${r.dm ? '<span class="tag">DM</span>' : ""}${!r.sorted ? '<span class="tag new">sorting soon</span>' : ""}${r.proof_path ? '<span class="tag ok">proof ✓</span>' : ""}</div>
  </a>
@@ -247,7 +247,7 @@ function render() {
     const G = goals.filter(g => g.level === "year" || g.level === "quarter");
     h = `<h2 class="pagetitle">Action board</h2>
     <section class="goals">${G.length ? G.map(g => `<div class="goal"><small>${g.level === "year" ? "This year" : "This quarter"}</small><b>${esc(g.title)}</b>${g.why ? `<p>${esc(g.why)}</p>` : ""}</div>`).join("") : `<div class="goal ghost"><small>Your goals</small><b>Coming soon</b><p>Once your library is summarised, we'll find your year and quarter goals in what you saved. Each move here will then hang off a goal.</p></div>`}</section>
-    <p class="hint">Your road map, from someday to this week. Move things closer when you're ready; this week's moves show on your dashboard. <span class="sz sz-s">tiny</span><span class="sz sz-m">medium</span><span class="sz sz-l">big</span></p>
+    <p class="hint">Your road map, from someday to this week. Move things closer when you're ready; this week's moves show on your dashboard.</p>
     <div class="road">` + HZ.map(([k, n]) => { const xs = open.filter(r => (r.status === "doing" ? "week" : r.horizon || "later") === k && match(r)); return `<section class="lane"><h2>${n}<span>${xs.length}</span></h2><div class="stackc">${xs.map(r => card(r, k)).join("") || '<div class="empty">Empty</div>'}</div></section>`; }).join("") + `</div>`;
   } else if (page === "library") {
     const pool = libf === "all" ? lib.filter(r => r.bucket !== "z") : lib.filter(r => libf.includes(r.bucket));
@@ -276,7 +276,7 @@ function detail(r) {
   <div class="dhead"><span class="pill" style="background:${c[1]}">${esc(c[0])}</span><span class="pill soft">${esc(st)}</span>${r.dm ? '<span class="tag">DM resource</span>' : ""}</div>
   <h2 class="dtitle">${esc(r.title || "Untitled reel")}</h2>
   <p class="acct">${r.acct ? "@" + esc(r.acct) : ""}</p>
-  ${r.action && r.bucket === "d" ? `<div class="nextstep"><b>Your next step</b>${r.size ? ` <span class="sz sz-${r.size}">${SIZES[r.size]}</span>` : ""}<p>${esc(r.action)}</p></div>` : ""}
+  ${r.action && r.bucket === "d" ? `<div class="nextstep"><b>Your next step</b>${r.size ? ` <span class="sz sz-${r.size}" aria-hidden="true"></span>` : ""}<p>${esc(r.action)}</p></div>` : ""}
   <section class="sum"><h3>What's inside</h3>${r.summary ? summaryHtml(r.summary) : `<p class="hint">${r.summarized ? "Nothing more to it than the title." : "The summary arrives with the next evening sort (I'll read the caption, or transcribe the video if there isn't one)."}</p>`}</section>
   ${r.proof_path || r.proof_note ? `<section class="proof"><h3>Your proof</h3>${r.proof_path ? `<img data-proof="${esc(r.proof_path)}" alt="Your proof for this action">` : ""}${r.proof_note ? `<p>${esc(r.proof_note)}</p>` : ""}${r.done_at ? `<p class="hint">Done ${new Date(r.done_at).toLocaleDateString([], { day: "numeric", month: "long" })}</p>` : ""}</section>` : ""}
   <div class="btns big"><a class="go" href="${esc(r.url)}" target="_blank" rel="noopener">Watch the reel ↗</a>${buttons(r, "detail").replace(/<a class="ghost"[^]*?<\/a>/, "")}</div>
