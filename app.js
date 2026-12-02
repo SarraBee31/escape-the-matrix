@@ -31,7 +31,7 @@ async function boot() {
 }
 function show(signedIn) {
   $("login").hidden = signedIn; $("app").hidden = !signedIn; $("stats").hidden = !signedIn;
-  if (signedIn) { render(); load(); }
+  if (signedIn) { render(); load(); if (pre) { pre = null; $("addF").requestSubmit(); } }
 }
 $("loginF").addEventListener("submit", async e => {
   e.preventDefault();
@@ -157,7 +157,7 @@ $("sparkBtn").addEventListener("click", e => {
 });
 
 // Opened from the iPhone Shortcut / share: ?add=<link>
-const pre = new URLSearchParams(location.search).get("add");
+var pre = new URLSearchParams(location.search).get("add");
 if (pre) { $("addI").value = pre; history.replaceState(null, "", location.pathname); }
 
 boot();
